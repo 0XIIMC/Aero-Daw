@@ -105,10 +105,10 @@ struct NoteView: View {
 struct DrumView: View {
     @EnvironmentObject var store: Store
     var body: some View {
-        ScrollView(.horizontal) {
+        ScrollView([.horizontal, .vertical]) {
             ZStack(alignment: .topLeading) {
                 VStack(spacing: 6) {
-                    ForEach(0..<4, id: \.self) { row in
+                    ForEach(0..<8, id: \.self) { row in
                         HStack(spacing: 3) {
                             ForEach(0..<steps, id: \.self) { pad(row, $0) }
                         }
@@ -116,14 +116,14 @@ struct DrumView: View {
                 }
                 Playhead(width: 33)
             }
-            HStack { Text("Rows: Kick · Snare · Clap · Hat").font(.caption); Spacer() }
+            HStack { Text("Rows: " + drumNames.joined(separator: " · ")).font(.caption); Spacer() }
         }
     }
     func pad(_ row: Int, _ s: Int) -> some View {
         let on = store.notes.contains { $0.pitch == row && $0.start == s }
         return RoundedRectangle(cornerRadius: 7)
             .fill(on ? Color.mint : Color.white.opacity(s / 4 % 2 == 0 ? 0.28 : 0.13))
-            .frame(width: 30, height: 38)
+            .frame(width: 30, height: 30)
             .onTapGesture {
                 store.editNotes { list in
                     if on { list.removeAll { $0.pitch == row && $0.start == s } }
@@ -165,5 +165,46 @@ struct SongView: View {
                 }
             }
         }
+    }
+}
+
+struct RackView: View {
+    @EnvironmentObject var store: Store
+    let open: () -> Void
+    @State private var page = 0
+    var body: some View {
+        VStack(spacing: 8) {
+            Picker("Bar", selection: $page) { Text("Bar 1").tag(0); Text("Bar 2").tag(1) }
+                .pickerStyle(.segmented).frame(width: 200)
+            ForEach(0..<4, id: \.self) { row($0) }
+        }
+    }
+    func row(_ t: Int) -> some View {
+        let c = store.project.channels[t]
+        return HStack(spacing: 4) {
+            Button(trackNames[t]) { store.track = t; open() }.buttonStyle(Gloss(active: !c.mute)).frame(width: 70)
+            Menu(presets[t][c.preset ?? 0]) {
+                ForEach(0..<4, id: \.self) { i in
+                    Button(presets[t][i]) { store.edit { $0.channels[t].preset = i } }
+                }
+                Button(c.mute ? "Unmute" : "Mute") { store.edit { $0.channels[t].mute.toggle() } }
+            }.font(.caption).frame(width: 84)
+            ForEach(page * 16..<page * 16 + 16, id: \.self) { step($0, t) }
+        }
+    }
+    func step(_ s: Int, _ t: Int) -> some View {
+        let list = store.project.patterns[store.pattern][t]
+        let hit: (Note) -> Bool = { $0.start == s && (t != 3 || $0.pitch == 0) }
+        let on = list.contains(where: hit)
+        let base: Color = s / 4 % 2 == 0 ? .cyan : .white
+        return RoundedRectangle(cornerRadius: 5)
+            .fill(on ? Color.green : base.opacity(0.25))
+            .frame(maxWidth: .infinity, maxHeight: 40)
+            .onTapGesture {
+                store.edit { p in
+                    if on { p.patterns[store.pattern][t].removeAll(where: hit) }
+                    else { p.patterns[store.pattern][t].append(Note(pitch: [60, 36, 60, 0][t], start: s, length: 1)) }
+                }
+            }
     }
 }

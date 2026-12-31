@@ -6,7 +6,7 @@ struct Note: Codable, Identifiable, Equatable {
     var start: Int   // sixteenth steps
     var length = 2
 }
-struct Channel: Codable { var volume: Float = 0.7; var pan: Float = 0; var mute = false }
+struct Channel: Codable { var volume: Float = 0.7; var pan: Float = 0; var mute = false; var preset: Int? = nil }
 struct Project: Codable {
     var tempo = 92.0
     var patterns = Array(repeating: Array(repeating: [Note](), count: 4), count: 4)
@@ -15,6 +15,8 @@ struct Project: Codable {
 }
 let trackNames = ["Keys", "Bass", "Lead", "Drums"]
 let steps = 32
+let presets = [["Glass Keys", "E-Piano", "Organ", "Bell"], ["Round Bass", "808", "Pluck Bass", "Reese"], ["Soft Saw", "Square", "Flute", "Choir"], ["Trap Kit", "Boom Bap", "Lo-fi Kit", "Hard Kit"]]
+let drumNames = ["Kick", "Snare", "Clap", "Hat", "Open Hat", "Tom", "Rim", "Cowbell"]
 
 final class Store: ObservableObject {
     @Published private(set) var project = Project()

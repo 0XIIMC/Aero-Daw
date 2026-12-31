@@ -2,13 +2,13 @@ import SwiftUI
 
 @main struct AeroApp: App {
     @StateObject private var store = Store()
-    var body: some Scene { WindowGroup { RootView().environmentObject(store).preferredColorScheme(.dark) } }
+    var body: some Scene { WindowGroup { RootView().environmentObject(store).preferredColorScheme(.light) } }
 }
 
 extension View {
     func glass() -> some View {
         padding(8)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(LinearGradient(colors: [.white.opacity(0.8), .cyan.opacity(0.2)], startPoint: .top, endPoint: .bottom)))
     }
 }
@@ -25,27 +25,38 @@ struct Gloss: ButtonStyle {
 
 struct RootView: View {
     @EnvironmentObject var store: Store
-    @State private var view = 0
+    @State private var view = 3
     @State private var exported: URL?
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color(red: 0.35, green: 0.75, blue: 0.95), Color(red: 0, green: 0.22, blue: 0.42), Color(red: 0, green: 0.35, blue: 0.3)], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            LinearGradient(colors: [Color(red: 0.45, green: 0.8, blue: 1), Color(red: 0.85, green: 0.97, blue: 1), Color(red: 0.55, green: 0.85, blue: 0.45)], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            GeometryReader { g in
+                ForEach(0..<9, id: \.self) { i in
+                    Circle().stroke(.white.opacity(0.7), lineWidth: 2)
+                        .background(Circle().fill(.white.opacity(0.15)))
+                        .frame(width: CGFloat(30 + i * 37 % 90))
+                        .position(x: g.size.width * CGFloat(i * 29 % 100) / 100, y: g.size.height * CGFloat(i * 47 % 100) / 100)
+                }
+            }.ignoresSafeArea().allowsHitTesting(false)
             VStack(spacing: 6) {
                 transport
                 picker
                 Group {
-                    if view == 1 { MixerView() }
+                    if view == 3 { RackView(open: { view = 0 }) }
+                    else if view == 1 { MixerView() }
                     else if view == 2 { SongView() }
                     else if store.track == 3 { DrumView() }
                     else { PianoRoll().id(store.track) }
-                }.frame(maxWidth: .infinity, maxHeight: .infinity).glass()
+                }.frame(maxWidth: .infinity, maxHeight: .infinity).padding(6)
+                .background(Color(red: 0.03, green: 0.16, blue: 0.3).opacity(0.88), in: RoundedRectangle(cornerRadius: 16))
+                .environment(\.colorScheme, .dark)
             }.padding(6)
         }
     }
     var transport: some View {
         HStack {
-            Text("AERO DAW").font(.headline.italic()).foregroundColor(.white)
+            Text("AERO DAW").font(.headline.italic()).foregroundColor(.blue)
             Button(store.playing ? "Stop" : "Play") { store.toggle() }.buttonStyle(Gloss(active: store.playing))
             Button(store.songMode ? "Song" : "Loop") { store.songMode.toggle(); store.sync() }.buttonStyle(Gloss())
             Button("−") { store.edit { $0.tempo = max(50, $0.tempo - 2) } }.buttonStyle(Gloss())
@@ -60,6 +71,7 @@ struct RootView: View {
     }
     var picker: some View {
         HStack {
+            Button("Rack") { view = 3 }.buttonStyle(Gloss(active: view == 3))
             ForEach(0..<4, id: \.self) { i in
                 Button(trackNames[i]) { store.track = i; view = 0 }.buttonStyle(Gloss(active: store.track == i && view == 0))
             }

@@ -1,6 +1,6 @@
 import AVFoundation
 
-struct Voice { var track = 0; var pitch = 0; var age = 0; var hold = 0; var phase = 0.0; var low: Float = 0; var on = false }
+struct Voice { var track = 0; var pitch = 0; var age = 0; var hold = 0; var phase = 0.0; var low: Float = 0; var on = false; var preset = 0 }
 
 final class Synth {
     var project = Project()
@@ -20,7 +20,7 @@ final class Synth {
             for n in project.patterns[p][t] where n.start == step % steps {
                 let slot = voices.firstIndex { !$0.on } ?? 0
                 let hold = Int(Double(n.length) * rate * 15 / project.tempo)
-                voices[slot] = Voice(track: t, pitch: n.pitch, hold: hold, on: true)
+                voices[slot] = Voice(track: t, pitch: n.pitch, hold: hold, on: true, preset: project.channels[t].preset ?? 0)
             }
         }
     }
@@ -30,12 +30,17 @@ final class Synth {
         v.age += 1
         if v.track == 3 {
             let noise = Float.random(in: -1...1)
-            if time > 0.5 { v.on = false }
+            if time > 0.6 { v.on = false }
+            let tune = [1.0, 0.85, 0.75, 1.15][v.preset]
+            let decay = [1.0, 1.4, 1.8, 0.8][v.preset]
             switch v.pitch {
-            case 0: return Float(sin(2 * .pi * (48 * time + 3 * (1 - exp(-time * 35)))) * exp(-time * 8))
-            case 1: return (noise * 0.6 + Float(sin(2 * .pi * 185 * time)) * 0.4) * Float(exp(-time * 18))
-            case 2: return noise * Float(exp(-time * 25)) * (time < 0.03 && Int(time * 100) % 2 == 1 ? 0.1 : 0.7)
-            default: let h = noise - v.low; v.low = noise; return h * Float(exp(-time * 60)) * 0.35
+            case 0: return Float(tanh((v.preset == 3 ? 3 : 1.2) * sin(2 * .pi * tune * (48 * time + 3 * (1 - exp(-time * 35))))) * exp(-time * 8 / decay))
+            case 1: return (noise * 0.6 + Float(sin(2 * .pi * 185 * tune * time)) * 0.4) * Float(exp(-time * 18 / decay))
+            case 2: return noise * Float(exp(-time * 25 / decay)) * (time < 0.03 && Int(time * 100) % 2 == 1 ? 0.1 : 0.7)
+            case 3, 4: let h = noise - v.low; v.low = noise; return h * Float(exp(-time * (v.pitch == 3 ? 60 : 9) / decay)) * 0.35
+            case 5: return Float(sin(2 * .pi * tune * (100 * time + 2 * (1 - exp(-time * 20)))) * exp(-time * 9))
+            case 6: return Float(sin(2 * .pi * 800 * tune * time) * exp(-time * 90))
+            default: return Float((sin(2 * .pi * 540 * time) + sin(2 * .pi * 800 * time)) * exp(-time * 14)) * 0.35
             }
         }
         let released = Double(v.age - v.hold) / rate
@@ -43,14 +48,23 @@ final class Synth {
         if released > 0.12 { v.on = false }
         v.phase += 440 * pow(2, Double(v.pitch - 69) / 12) / rate
         let w = 2 * .pi * v.phase
-        switch v.track {
-        case 0: return Float(sin(w + 1.4 * exp(-time * 4) * sin(w)) * exp(-time * 1.2)) * env * 0.5
-        case 1: return Float(tanh(2.2 * sin(w))) * env * 0.55
-        default:
-            let saw = Float(v.phase.truncatingRemainder(dividingBy: 1) * 2 - 1)
-            v.low += 0.18 * (saw - v.low)
-            return v.low * env * 0.45
+        let saw = Float(v.phase.truncatingRemainder(dividingBy: 1) * 2 - 1)
+        let out: Double
+        switch (v.track, v.preset) {
+        case (0, 0): out = sin(w + 1.4 * exp(-time * 4) * sin(w)) * exp(-time * 1.2) * 0.5
+        case (0, 1): out = sin(w + 0.8 * exp(-time * 6) * sin(2 * w)) * exp(-time * 0.9) * 0.5
+        case (0, 2): out = (sin(w) + 0.5 * sin(2 * w) + 0.25 * sin(4 * w)) * 0.3
+        case (0, _): out = sin(w + 2 * sin(3.5 * w)) * exp(-time * 2) * 0.4
+        case (1, 0): out = tanh(2.2 * sin(w)) * 0.55
+        case (1, 1): out = tanh(3 * sin(w + 4 * (1 - exp(-time * 30)))) * exp(-time * 0.8) * 0.6
+        case (1, 2): out = sin(w + 3 * exp(-time * 9) * sin(w)) * exp(-time * 3) * 0.6
+        case (1, _): out = (sin(w) + sin(1.012 * w) + 0.3 * sin(2.02 * w)) * 0.3
+        case (2, 1): out = sin(w) > 0 ? 0.22 : -0.22
+        case (2, 2): out = sin(w + 0.04 * sin(2 * .pi * 5 * time)) * 0.4
+        case (2, 3): out = (sin(w) + sin(1.006 * w) + sin(2 * w) * 0.3) * 0.22 * min(1, time * 4)
+        default: v.low += 0.18 * (saw - v.low); out = Double(v.low) * 0.45
         }
+        return Float(out) * env
     }
 
     func render(_ left: UnsafeMutablePointer<Float>, _ right: UnsafeMutablePointer<Float>, _ count: Int) {
