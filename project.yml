@@ -1,0 +1,15 @@
+name: AeroDAW
+options: {deploymentTarget: {iOS: "16.0"}}
+targets:
+  AeroDAW:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    settings: {PRODUCT_BUNDLE_IDENTIFIER: com.aero.daw, TARGETED_DEVICE_FAMILY: "1,2"}
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Aero DAW
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
